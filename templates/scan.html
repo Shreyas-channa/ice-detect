@@ -1,0 +1,756 @@
+{% extends "base.html" %}
+
+{% block title %}New Scan — SAR Iceberg Detector{% endblock %}
+{% block page_title %}New Scan{% endblock %}
+{% block page_crumbs %}Run inference on a SAR tile{% endblock %}
+
+{% block extra_css %}
+<style>
+.scan-wrap {
+    max-width: 980px;
+    margin: 0 auto;
+}
+
+.scan-intro {
+    text-align: center;
+    margin-bottom: 28px;
+    animation: cardIn 0.4s ease both;
+}
+.scan-intro h2 {
+    font-size: 24px; font-weight: 700; color: var(--t1);
+    letter-spacing: -0.5px; margin-bottom: 6px;
+}
+.scan-intro h2 span {
+    background: linear-gradient(135deg, var(--pri), var(--pri-lt));
+    background-clip: text; -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.scan-intro p {
+    font-size: 14px; color: var(--t3);
+    max-width: 540px; margin: 0 auto;
+}
+
+/* ── Step indicator ── */
+.steps {
+    display: flex; gap: 8px;
+    margin-bottom: 24px;
+    animation: cardIn 0.4s ease both;
+    animation-delay: 0.05s;
+}
+.step {
+    flex: 1;
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 10px;
+    transition: all 0.2s;
+}
+.step.active {
+    border-color: var(--pri-200);
+    background: var(--pri-50);
+}
+.step-num {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 1px solid var(--bdr);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    color: var(--t3);
+    flex-shrink: 0;
+}
+.step.active .step-num {
+    background: var(--pri); color: white; border-color: var(--pri);
+}
+.step.done .step-num {
+    background: var(--ok); color: white; border-color: var(--ok);
+}
+.step.done .step-num::before { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; }
+.step.done .step-num span { display: none; }
+.step-text {
+    font-size: 12.5px; font-weight: 600; color: var(--t1);
+}
+.step:not(.active):not(.done) .step-text { color: var(--t4); }
+
+/* ── Model selector ── */
+.mdl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+.mdl-pick {
+    position: relative;
+    cursor: pointer;
+    background: var(--card);
+    border: 1.5px solid var(--bdr);
+    border-radius: 12px;
+    padding: 16px;
+    transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
+}
+.mdl-pick:hover {
+    border-color: var(--bdr);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-1px);
+}
+.mdl-pick input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.mdl-pick.selected {
+    border-color: var(--pri);
+    background: var(--pri-50);
+    box-shadow: 0 0 0 4px rgba(14,165,233,0.08);
+}
+.mdl-pick-top {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+}
+.mdl-pick-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--bdr-soft);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--t3); font-size: 14px;
+    transition: all 0.2s;
+}
+.mdl-pick.selected .mdl-pick-icon {
+    background: linear-gradient(135deg, var(--pri), var(--pri-lt));
+    color: white; border-color: transparent;
+    box-shadow: 0 2px 6px -1px rgba(3,105,161,0.35);
+}
+.mdl-pick-check {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--bdr);
+    background: var(--card);
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+}
+.mdl-pick.selected .mdl-pick-check {
+    background: var(--pri);
+    border-color: var(--pri);
+}
+.mdl-pick-check i {
+    color: white; font-size: 9px;
+    opacity: 0; transition: opacity 0.15s;
+}
+.mdl-pick.selected .mdl-pick-check i { opacity: 1; }
+
+.mdl-pick-name {
+    font-size: 14px; font-weight: 700; color: var(--t1);
+    letter-spacing: -0.2px;
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 3px;
+}
+.mdl-pick-tag {
+    font-size: 9px; font-weight: 700;
+    padding: 2px 6px;
+    background: var(--ok-50); color: #047857;
+    border-radius: 50px;
+    text-transform: uppercase; letter-spacing: 0.4px;
+}
+.mdl-pick-desc {
+    font-size: 11.5px; color: var(--t3);
+    line-height: 1.5;
+    margin-bottom: 10px;
+}
+.mdl-pick-stats {
+    display: flex; gap: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+}
+.mdl-pick-stat {
+    display: flex; flex-direction: column; gap: 1px;
+}
+.mdl-pick-stat-l {
+    font-size: 9.5px; color: var(--t4);
+    text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;
+    font-family: 'Inter', sans-serif;
+}
+.mdl-pick-stat-v {
+    color: var(--t1); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Threshold slider ── */
+.thresh-wrap {
+    margin-top: 4px;
+}
+.thresh-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+}
+.thresh-label {
+    font-size: 13px; font-weight: 600; color: var(--t1);
+}
+.thresh-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px; font-weight: 700;
+    color: var(--pri);
+    background: var(--pri-50);
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--pri-200);
+    font-variant-numeric: tabular-nums;
+}
+.thresh-track-wrap {
+    position: relative;
+    height: 28px;
+    display: flex; align-items: center;
+}
+.thresh-track {
+    width: 100%;
+    height: 6px;
+    background: linear-gradient(90deg,
+        rgba(245,158,11,0.4) 0%,
+        rgba(245,158,11,0.2) 45%,
+        rgba(229,231,235,0.6) 50%,
+        rgba(14,165,233,0.2) 55%,
+        rgba(14,165,233,0.4) 100%);
+    border-radius: 50px;
+    position: relative;
+}
+.thresh-input {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    -webkit-appearance: none; appearance: none;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+}
+.thresh-input::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid var(--pri);
+    box-shadow: 0 2px 8px -1px rgba(0,0,0,0.18);
+    cursor: grab;
+    transition: transform 0.15s;
+}
+.thresh-input::-webkit-slider-thumb:hover { transform: scale(1.1); }
+.thresh-input::-webkit-slider-thumb:active { cursor: grabbing; }
+.thresh-input::-moz-range-thumb {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid var(--pri);
+    box-shadow: 0 2px 8px -1px rgba(0,0,0,0.18);
+    cursor: grab;
+}
+.thresh-marks {
+    display: flex; justify-content: space-between;
+    margin-top: 8px;
+    font-size: 10.5px;
+    color: var(--t4);
+    font-family: 'JetBrains Mono', monospace;
+}
+.thresh-hint {
+    margin-top: 12px;
+    padding: 9px 12px;
+    background: var(--bg-soft);
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: var(--t3);
+    line-height: 1.55;
+}
+.thresh-hint i { color: var(--pri); margin-right: 4px; }
+
+/* ── Drop zone ── */
+.drop-zone {
+    position: relative;
+    border: 2px dashed var(--bdr);
+    border-radius: 14px;
+    padding: 56px 28px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
+    background: var(--bg-soft);
+    overflow: hidden;
+}
+.drop-zone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+        linear-gradient(rgba(3,105,161,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(3,105,161,0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 30%, transparent 80%);
+    pointer-events: none;
+    opacity: 0.6;
+    transition: opacity 0.3s;
+}
+.drop-zone:hover {
+    border-color: var(--pri-200);
+    background: var(--pri-50);
+}
+.drop-zone:hover::before { opacity: 1; }
+
+.drop-zone.dragover {
+    border-color: var(--pri);
+    background: var(--pri-50);
+    transform: scale(1.005);
+    box-shadow: 0 0 0 6px rgba(14,165,233,0.1);
+}
+
+.drop-zone.has-file {
+    border-style: solid;
+    border-color: var(--ok);
+    background: var(--ok-50);
+}
+
+.drop-zone input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; z-index: 2;
+}
+
+.dz-icon {
+    position: relative; z-index: 1;
+    width: 56px; height: 56px;
+    margin: 0 auto 18px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; color: var(--pri);
+    box-shadow: var(--shadow-sm);
+    transition: all 0.25s;
+}
+.drop-zone:hover .dz-icon {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+}
+.drop-zone.has-file .dz-icon {
+    color: var(--ok);
+    border-color: var(--ok);
+}
+
+.dz-title {
+    position: relative; z-index: 1;
+    font-size: 15px; font-weight: 600; color: var(--t1);
+    margin-bottom: 5px;
+}
+.dz-title span {
+    color: var(--pri); font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-color: var(--pri-200);
+}
+.dz-desc {
+    position: relative; z-index: 1;
+    font-size: 12.5px; color: var(--t3);
+}
+.dz-specs {
+    position: relative; z-index: 1;
+    display: inline-flex; gap: 6px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.dz-spec {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px;
+    background: var(--card); border: 1px solid var(--bdr-soft);
+    border-radius: 50px;
+    font-size: 11px;
+    color: var(--t3); font-weight: 500;
+}
+.dz-spec i { font-size: 8px; color: var(--ok); }
+
+/* Preview */
+.preview {
+    display: none;
+    margin-top: 18px;
+    animation: cardIn 0.3s ease both;
+}
+.preview.show { display: block; }
+
+.preview-img-wrap {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+}
+.preview-img-wrap img {
+    max-width: 100%;
+    max-height: 240px;
+    border-radius: 8px;
+    border: 1px solid var(--bdr-soft);
+    display: block; margin: 0 auto;
+    image-rendering: pixelated;
+}
+.preview-meta {
+    margin-top: 11px;
+    display: flex; justify-content: center;
+    gap: 14px;
+    font-size: 11.5px;
+}
+.preview-meta-item {
+    color: var(--t3);
+}
+.preview-meta-item strong {
+    color: var(--t1); font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    margin-left: 4px;
+}
+
+.preview-actions {
+    display: flex; gap: 8px; margin-top: 12px;
+}
+
+/* Loader */
+.loader {
+    display: none;
+    text-align: center;
+    padding: 40px 20px;
+    animation: cardIn 0.3s ease both;
+}
+.loader.show { display: block; }
+
+.loader-ring {
+    width: 56px; height: 56px;
+    margin: 0 auto 18px;
+    position: relative;
+}
+.loader-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.loader-ring circle { fill: none; stroke-width: 4; }
+.loader-ring .lr-bg { stroke: var(--bg); }
+.loader-ring .lr-fill {
+    stroke: var(--pri);
+    stroke-linecap: round;
+    stroke-dasharray: 75 200;
+    animation: lrSpin 1.4s ease-in-out infinite;
+    transform-origin: center;
+}
+@keyframes lrSpin {
+    0%   { transform: rotate(0deg); stroke-dasharray: 75 200; stroke-dashoffset: 0; }
+    50%  { transform: rotate(180deg); stroke-dasharray: 200 75; stroke-dashoffset: -75; }
+    100% { transform: rotate(720deg); stroke-dasharray: 75 200; stroke-dashoffset: -200; }
+}
+
+.loader-text {
+    font-size: 14px; font-weight: 600; color: var(--t1);
+    margin-bottom: 4px;
+}
+.loader-sub {
+    font-size: 12px; color: var(--t3);
+}
+
+.loader-bar {
+    max-width: 240px;
+    margin: 16px auto 0;
+    height: 3px;
+    background: var(--bg);
+    border-radius: 50px;
+    overflow: hidden;
+}
+.loader-bar-inner {
+    height: 100%;
+    background: linear-gradient(90deg, var(--pri), var(--pri-lt));
+    border-radius: 50px;
+    animation: barSweep 1.5s ease-in-out infinite;
+}
+@keyframes barSweep {
+    0%   { width: 10%; transform: translateX(-100%); }
+    50%  { width: 60%; transform: translateX(50%); }
+    100% { width: 10%; transform: translateX(900%); }
+}
+
+/* Submit area */
+.submit-wrap {
+    margin-top: 18px;
+    opacity: 0; transform: translateY(8px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+}
+.submit-wrap.show {
+    opacity: 1; transform: translateY(0);
+    pointer-events: all;
+}
+.submit-btn {
+    width: 100%;
+    padding: 13px 22px;
+    background: linear-gradient(135deg, var(--pri) 0%, var(--pri-dk) 100%);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    transition: all 0.2s;
+    box-shadow: 0 4px 12px -2px rgba(3,105,161,0.35);
+}
+.submit-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -4px rgba(3,105,161,0.45);
+}
+
+@media (max-width: 768px) {
+    .mdl-grid { grid-template-columns: 1fr; }
+    .steps { flex-direction: column; }
+    .drop-zone { padding: 36px 18px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="scan-wrap">
+
+    <div class="scan-intro">
+        <h2>Analyze a <span>SAR</span> tile</h2>
+        <p>Pick a model, set your decision threshold, and upload an image.
+           Inference runs locally on your machine.</p>
+    </div>
+
+    <div class="steps">
+        <div class="step done"><div class="step-num"><span>1</span></div><div class="step-text">Choose model</div></div>
+        <div class="step done"><div class="step-num"><span>2</span></div><div class="step-text">Set threshold</div></div>
+        <div class="step active"><div class="step-num"><span>3</span></div><div class="step-text">Upload & analyze</div></div>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-err">
+        <i class="fas fa-circle-exclamation"></i>
+        <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data" id="uploadForm">
+
+        {# ── Model picker ── #}
+        <div class="card mb-4" style="animation-delay:0.1s">
+            <div class="card-title">
+                <i class="fas fa-microchip"></i>
+                Select Model
+            </div>
+
+            <div class="mdl-grid">
+                {% for key, m in models.items() %}
+                <label class="mdl-pick {% if loop.first %}selected{% endif %}" data-key="{{ key }}">
+                    <input type="radio" name="model" value="{{ key }}" {% if loop.first %}checked{% endif %}>
+                    <div class="mdl-pick-top">
+                        <div class="mdl-pick-icon">
+                            {% if key == 'cnn' %}<i class="fas fa-brain"></i>
+                            {% elif key == 'vgg16' %}<i class="fas fa-layer-group"></i>
+                            {% else %}<i class="fas fa-network-wired"></i>{% endif %}
+                        </div>
+                        <div class="mdl-pick-check"><i class="fas fa-check"></i></div>
+                    </div>
+                    <div class="mdl-pick-name">
+                        {{ m.label }}
+                        {% if key == 'cnn' %}<span class="mdl-pick-tag">Recommended</span>{% endif %}
+                    </div>
+                    <div class="mdl-pick-desc">{{ m.desc }}</div>
+                    <div class="mdl-pick-stats">
+                        <div class="mdl-pick-stat">
+                            <div class="mdl-pick-stat-l">Acc</div>
+                            <div class="mdl-pick-stat-v">{{ (m.metrics.acc * 100)|round(1) }}%</div>
+                        </div>
+                        <div class="mdl-pick-stat">
+                            <div class="mdl-pick-stat-l">F1</div>
+                            <div class="mdl-pick-stat-v">{{ (m.metrics.f1 * 100)|round(1) }}%</div>
+                        </div>
+                    </div>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        {# ── Threshold ── #}
+        <div class="card mb-4" style="animation-delay:0.16s">
+            <div class="card-title">
+                <i class="fas fa-sliders"></i>
+                Decision Threshold
+            </div>
+
+            <div class="thresh-wrap">
+                <div class="thresh-head">
+                    <div class="thresh-label">P(iceberg) ≥ threshold → classified as <strong style="color:var(--pri)">Iceberg</strong></div>
+                    <div class="thresh-val" id="threshVal">0.50</div>
+                </div>
+
+                <div class="thresh-track-wrap">
+                    <div class="thresh-track"></div>
+                    <input type="range" name="threshold" id="threshInput"
+                           min="0" max="1" step="0.05" value="0.5"
+                           class="thresh-input">
+                </div>
+
+                <div class="thresh-marks">
+                    <span style="color:var(--ship)">0.00 · Ship-leaning</span>
+                    <span>0.50 · Balanced</span>
+                    <span style="color:var(--pri)">1.00 · Iceberg-leaning</span>
+                </div>
+
+                <div class="thresh-hint">
+                    <i class="fas fa-circle-info"></i>
+                    <strong>Lower</strong> = more sensitive to icebergs (catches more, more false alarms).
+                    <strong>Higher</strong> = stricter (fewer false alarms but may miss real icebergs).
+                </div>
+            </div>
+        </div>
+
+        {# ── Upload ── #}
+        <div class="card" style="animation-delay:0.22s">
+            <div class="card-title">
+                <i class="fas fa-cloud-arrow-up"></i>
+                Upload SAR Image
+            </div>
+
+            <div class="drop-zone" id="dropZone">
+                <input type="file" id="fileInput" name="image" accept="image/png, image/jpeg" required>
+                <div class="dz-icon" id="dzIcon">
+                    <i class="fas fa-cloud-arrow-up"></i>
+                </div>
+                <div class="dz-title">Drag & drop or <span>browse files</span></div>
+                <div class="dz-desc">Synthetic Aperture Radar imagery — 75×75 native, larger auto-resized</div>
+                <div class="dz-specs">
+                    <div class="dz-spec"><i class="fas fa-circle"></i> PNG / JPG</div>
+                    <div class="dz-spec"><i class="fas fa-circle"></i> 75×75 optimal</div>
+                    <div class="dz-spec"><i class="fas fa-circle"></i> Max 10 MB</div>
+                </div>
+            </div>
+
+            <div class="preview" id="preview">
+                <div class="preview-img-wrap">
+                    <img id="previewImg" src="" alt="Preview">
+                    <div class="preview-meta">
+                        <div class="preview-meta-item">File:<strong id="previewName"></strong></div>
+                        <div class="preview-meta-item">Size:<strong id="previewSize"></strong></div>
+                    </div>
+                </div>
+                <div class="preview-actions">
+                    <button type="button" class="btn btn-sec btn-sm flex-1" id="changeBtn" style="justify-content:center">
+                        <i class="fas fa-arrows-rotate"></i> Replace
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" id="clearBtn" style="justify-content:center">
+                        <i class="fas fa-xmark"></i> Clear
+                    </button>
+                </div>
+            </div>
+
+            <div class="loader" id="loader">
+                <div class="loader-ring">
+                    <svg viewBox="0 0 56 56">
+                        <circle class="lr-bg" cx="28" cy="28" r="22"/>
+                        <circle class="lr-fill" cx="28" cy="28" r="22"/>
+                    </svg>
+                </div>
+                <div class="loader-text">Analyzing your image…</div>
+                <div class="loader-sub">Running deep learning inference on SAR data</div>
+                <div class="loader-bar"><div class="loader-bar-inner"></div></div>
+            </div>
+
+            <div class="submit-wrap" id="submitWrap">
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <i class="fas fa-satellite-dish"></i> Run Analysis
+                </button>
+            </div>
+        </div>
+    </form>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+
+    // ── Model selection ──
+    document.querySelectorAll('.mdl-pick').forEach(function(card){
+        card.addEventListener('click', function(){
+            document.querySelectorAll('.mdl-pick').forEach(function(c){ c.classList.remove('selected'); });
+            card.classList.add('selected');
+            card.querySelector('input[type=radio]').checked = true;
+        });
+    });
+
+    // ── Threshold ──
+    var threshInput = document.getElementById('threshInput');
+    var threshVal = document.getElementById('threshVal');
+    threshInput.addEventListener('input', function(){
+        threshVal.textContent = parseFloat(threshInput.value).toFixed(2);
+    });
+
+    // ── Upload ──
+    var dropZone = document.getElementById('dropZone');
+    var fileInput = document.getElementById('fileInput');
+    var preview = document.getElementById('preview');
+    var previewImg = document.getElementById('previewImg');
+    var previewName = document.getElementById('previewName');
+    var previewSize = document.getElementById('previewSize');
+    var submitWrap = document.getElementById('submitWrap');
+    var loader = document.getElementById('loader');
+    var dzIcon = document.getElementById('dzIcon');
+    var form = document.getElementById('uploadForm');
+
+    dropZone.addEventListener('dragover', function(e){
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', function(e){
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+    });
+    dropZone.addEventListener('drop', function(e){
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length){
+            fileInput.files = e.dataTransfer.files;
+            showPreview();
+        }
+    });
+    fileInput.addEventListener('change', showPreview);
+
+    document.getElementById('changeBtn').addEventListener('click', function(){
+        fileInput.click();
+    });
+    document.getElementById('clearBtn').addEventListener('click', function(){
+        fileInput.value = '';
+        preview.classList.remove('show');
+        submitWrap.classList.remove('show');
+        dropZone.classList.remove('has-file');
+        dzIcon.innerHTML = '<i class="fas fa-cloud-arrow-up"></i>';
+        dropZone.style.display = '';
+    });
+
+    function showPreview(){
+        var file = fileInput.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function(e){
+            previewImg.src = e.target.result;
+            previewName.textContent = file.name.length > 30 ? file.name.slice(0,28) + '…' : file.name;
+            previewSize.textContent = formatSize(file.size);
+            preview.classList.add('show');
+            submitWrap.classList.add('show');
+            dropZone.classList.add('has-file');
+            dzIcon.innerHTML = '<i class="fas fa-check"></i>';
+        };
+        reader.readAsDataURL(file);
+    }
+    function formatSize(b){
+        if (b < 1024) return b + ' B';
+        if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+        return (b/1048576).toFixed(2) + ' MB';
+    }
+
+    form.addEventListener('submit', function(e){
+        if (!fileInput.files.length) { e.preventDefault(); return; }
+        preview.style.display = 'none';
+        dropZone.style.display = 'none';
+        submitWrap.classList.remove('show');
+        loader.classList.add('show');
+    });
+
+})();
+</script>
+{% endblock %}

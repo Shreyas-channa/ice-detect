@@ -1,0 +1,839 @@
+{% extends "base.html" %}
+
+{% block title %}Result #{{ p.id }} — SAR Iceberg Detector{% endblock %}
+{% block page_title %}Analysis Result{% endblock %}
+{% block page_crumbs %}Prediction · #{{ p.id }} · {{ p.created_at }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="/scan" class="btn btn-blue btn-sm">
+    <i class="fas fa-plus"></i> New Scan
+</a>
+<button class="tb-icon-btn" title="Notifications">
+    <i class="fa-regular fa-bell"></i>
+    <span class="tb-dot"></span>
+</button>
+<div class="tb-user">
+    <div class="tb-avatar">A</div>
+    <div>
+        <div class="tb-user-name">Admin</div>
+        <div class="tb-user-role">Operator</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+{% set is_ice = p.result == 'Iceberg' %}
+
+.result-wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+}
+
+/* Color tokens scoped per-class */
+:root {
+    --r-pri:    {% if is_ice %}var(--pri){% else %}var(--ship){% endif %};
+    --r-pri-dk: {% if is_ice %}var(--pri-dk){% else %}#b45309{% endif %};
+    --r-pri-lt: {% if is_ice %}var(--pri-lt){% else %}var(--ship-lt){% endif %};
+    --r-pri-50: {% if is_ice %}var(--pri-50){% else %}var(--ship-50){% endif %};
+    --r-pri-200:{% if is_ice %}var(--pri-200){% else %}#fde68a{% endif %};
+}
+
+/* ── HERO ── */
+.hero {
+    position: relative;
+    padding: 0;
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+
+.hero-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    min-height: 360px;
+}
+@media (max-width: 900px) {
+    .hero-grid { grid-template-columns: 1fr; }
+}
+
+.hero-left {
+    padding: 36px 36px 32px;
+    background: linear-gradient(135deg,
+        var(--r-pri-50) 0%,
+        white 100%);
+    border-right: 1px solid var(--bdr-soft);
+    display: flex; flex-direction: column;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+.hero-left::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+        linear-gradient(rgba(3,105,161,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(3,105,161,0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 80% 80% at 30% 50%, black 30%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 80% at 30% 50%, black 30%, transparent 80%);
+    pointer-events: none;
+    opacity: 0.5;
+}
+@media (max-width: 900px) {
+    .hero-left { border-right: none; border-bottom: 1px solid var(--bdr-soft); padding: 28px; }
+}
+
+.hero-eyebrow {
+    position: relative; z-index: 1;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px;
+    background: var(--card);
+    border: 1px solid var(--r-pri-200);
+    border-radius: 50px;
+    font-size: 11px; font-weight: 600;
+    color: var(--r-pri-dk);
+    margin-bottom: 16px;
+    align-self: flex-start;
+    width: fit-content;
+}
+.hero-eyebrow .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--r-pri);
+    box-shadow: 0 0 0 3px {% if is_ice %}rgba(14,165,233,0.18){% else %}rgba(245,158,11,0.18){% endif %};
+}
+
+.hero-title {
+    position: relative; z-index: 1;
+    font-size: 38px; font-weight: 800; color: var(--t1);
+    letter-spacing: -1.2px; line-height: 1.05;
+    margin-bottom: 8px;
+}
+.hero-title span {
+    background: linear-gradient(135deg, var(--r-pri) 0%, var(--r-pri-lt) 100%);
+    background-clip: text; -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.hero-sub {
+    position: relative; z-index: 1;
+    font-size: 14px; color: var(--t3);
+    line-height: 1.55; margin-bottom: 22px;
+    max-width: 380px;
+}
+
+.hero-tags {
+    position: relative; z-index: 1;
+    display: flex; gap: 6px; flex-wrap: wrap;
+    margin-top: auto;
+}
+.hero-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 11px;
+    background: var(--card);
+    border: 1px solid var(--bdr-soft);
+    border-radius: 50px;
+    font-size: 11.5px; color: var(--t2); font-weight: 500;
+}
+.hero-tag i { color: var(--r-pri); font-size: 10px; }
+.hero-tag strong { color: var(--t1); font-weight: 600; }
+
+/* Hero right — confidence ring */
+.hero-right {
+    padding: 36px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    background: var(--card);
+}
+
+.ring-stack {
+    position: relative;
+    width: 280px; height: 280px;
+}
+.ring-stack svg.ring {
+    width: 100%; height: 100%;
+    transform: rotate(-90deg);
+}
+.ring-bg {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: 14;
+}
+.ring-fill {
+    fill: none;
+    stroke-width: 14;
+    stroke-linecap: round;
+    stroke-dasharray: 691;
+    stroke-dashoffset: 691;
+    transition: stroke-dashoffset 1.4s cubic-bezier(0.16,1,0.3,1);
+    filter: drop-shadow(0 4px 14px {% if is_ice %}rgba(14,165,233,0.3){% else %}rgba(245,158,11,0.3){% endif %});
+}
+
+.ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+}
+.ring-icon {
+    width: 56px; height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--r-pri) 0%, var(--r-pri-lt) 100%);
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    margin-bottom: 14px;
+    box-shadow: 0 6px 16px -2px {% if is_ice %}rgba(3,105,161,0.4){% else %}rgba(217,119,6,0.4){% endif %};
+}
+.ring-pct-wrap {
+    display: flex; align-items: baseline; gap: 2px;
+    color: var(--t1);
+}
+.ring-pct {
+    font-size: 56px; font-weight: 800;
+    letter-spacing: -2.5px;
+    color: var(--t1);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+.ring-pct-sym {
+    font-size: 24px; font-weight: 700; color: var(--t3);
+    margin-left: 2px;
+}
+.ring-label {
+    font-size: 11px; font-weight: 600;
+    color: var(--t4);
+    text-transform: uppercase; letter-spacing: 1.2px;
+    margin-top: 8px;
+}
+
+/* Animated tick particles around ring */
+.ring-stack::before, .ring-stack::after {
+    content: '';
+    position: absolute;
+    width: 8px; height: 8px;
+    background: var(--r-pri);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px var(--r-pri-50);
+    opacity: 0;
+    animation: ringPulse 3s ease-in-out infinite;
+}
+.ring-stack::before { top: 24px; right: 70px; }
+.ring-stack::after { bottom: 60px; left: 32px; animation-delay: 1.5s; }
+@keyframes ringPulse {
+    0%, 100% { opacity: 0; transform: scale(0.5); }
+    50%      { opacity: 0.5; transform: scale(1); }
+}
+
+/* ── Probability decomposition ── */
+.prob-card { padding: 22px; }
+
+.prob-row {
+    margin-bottom: 16px;
+}
+.prob-row:last-child { margin-bottom: 0; }
+
+.prob-row.winner {
+    padding: 14px 16px;
+    background: var(--r-pri-50);
+    border: 1px solid var(--r-pri-200);
+    border-radius: 11px;
+    margin-bottom: 12px;
+}
+.prob-row.loser {
+    padding: 14px 16px;
+    background: var(--bg-soft);
+    border: 1px solid var(--bdr-soft);
+    border-radius: 11px;
+}
+
+.prob-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 9px;
+}
+.prob-name {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 600;
+    color: var(--t1);
+}
+.prob-dot {
+    width: 9px; height: 9px;
+    border-radius: 3px;
+}
+.prob-dot.iceberg { background: linear-gradient(135deg, var(--pri), var(--pri-lt)); }
+.prob-dot.ship    { background: linear-gradient(135deg, var(--ship), var(--ship-lt)); }
+
+.prob-name .winner-tag {
+    font-size: 9.5px; font-weight: 700;
+    padding: 2px 7px;
+    background: var(--r-pri); color: white;
+    border-radius: 50px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.prob-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px; font-weight: 700;
+    color: var(--t1);
+    font-variant-numeric: tabular-nums;
+}
+
+.prob-bar {
+    width: 100%;
+    height: 8px;
+    background: var(--bg);
+    border-radius: 50px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+}
+.prob-bar-fill {
+    height: 100%;
+    border-radius: 50px;
+    width: 0%;
+    transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+    transition-delay: 0.3s;
+}
+.prob-bar-fill.iceberg { background: linear-gradient(90deg, var(--pri-dk), var(--pri-lt)); }
+.prob-bar-fill.ship    { background: linear-gradient(90deg, #b45309, var(--ship-lt)); }
+
+/* ── Decision number-line ── */
+.decision-card { padding: 22px; }
+
+.dec-line-wrap {
+    position: relative;
+    padding: 32px 12px 16px;
+}
+.dec-track {
+    position: relative;
+    height: 14px;
+    background: linear-gradient(90deg,
+        var(--ship-lt) 0%,
+        var(--ship-50) 30%,
+        var(--bg) 48%,
+        var(--bg) 52%,
+        var(--pri-50) 70%,
+        var(--pri-lt) 100%);
+    border-radius: 50px;
+    border: 1px solid var(--bdr-soft);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
+}
+
+/* Threshold marker */
+.dec-thresh {
+    position: absolute;
+    top: -6px;
+    width: 2px;
+    height: 26px;
+    background: var(--t2);
+    transform: translateX(-50%);
+    border-radius: 2px;
+}
+.dec-thresh::before {
+    content: '';
+    position: absolute;
+    top: -4px; left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid var(--t2);
+}
+.dec-thresh-lbl {
+    position: absolute;
+    top: -28px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; font-weight: 600;
+    color: var(--t2);
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    padding: 2px 7px;
+    border-radius: 50px;
+    white-space: nowrap;
+}
+
+/* Score marker */
+.dec-marker {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 3px solid var(--r-pri);
+    box-shadow:
+        0 0 0 4px {% if is_ice %}rgba(14,165,233,0.15){% else %}rgba(245,158,11,0.15){% endif %},
+        0 4px 12px rgba(0,0,0,0.12);
+    transition: transform 0.6s cubic-bezier(0.16,1,0.3,1);
+    transition-delay: 0.5s;
+}
+.dec-marker.shown {
+    transform: translate(-50%, -50%) scale(1);
+}
+.dec-marker::after {
+    content: '';
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 8px; height: 8px;
+    background: var(--r-pri);
+    border-radius: 50%;
+}
+
+.dec-marker-tip {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+    background: var(--t1); color: white;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    border-radius: 6px;
+    white-space: nowrap;
+    box-shadow: var(--shadow-sm);
+    opacity: 0;
+    transition: opacity 0.3s ease 0.9s;
+}
+.dec-marker.shown .dec-marker-tip { opacity: 1; }
+.dec-marker-tip::after {
+    content: '';
+    position: absolute;
+    top: 100%; left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid var(--t1);
+}
+
+.dec-axis {
+    display: flex; justify-content: space-between;
+    margin-top: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--t4);
+    font-variant-numeric: tabular-nums;
+}
+
+.dec-zones {
+    display: flex; gap: 8px;
+    margin-top: 16px;
+}
+.dec-zone {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 9px;
+    font-size: 11.5px;
+}
+.dec-zone-ship {
+    background: var(--ship-50);
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+.dec-zone-ice {
+    background: var(--pri-50);
+    border: 1px solid var(--pri-200);
+    color: var(--pri-dk);
+}
+.dec-zone strong {
+    display: block;
+    font-size: 12.5px; font-weight: 700;
+    margin-bottom: 1px;
+}
+
+/* ── Image card ── */
+.img-card { padding: 22px; }
+.img-display {
+    background: var(--bg-soft);
+    border: 1px solid var(--bdr-soft);
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+}
+.img-display::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+        linear-gradient(rgba(3,105,161,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(3,105,161,0.04) 1px, transparent 1px);
+    background-size: 14px 14px;
+    pointer-events: none;
+    opacity: 0.6;
+}
+.img-display img {
+    position: relative;
+    max-width: 100%;
+    max-height: 300px;
+    border-radius: 8px;
+    border: 1px solid var(--bdr);
+    box-shadow: var(--shadow);
+    image-rendering: pixelated;
+}
+.img-meta {
+    margin-top: 14px;
+    display: flex; justify-content: center;
+    gap: 18px; flex-wrap: wrap;
+}
+.img-meta-item {
+    font-size: 11.5px;
+    color: var(--t3);
+}
+.img-meta-item strong {
+    color: var(--t1); font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    margin-left: 4px;
+}
+
+/* ── Metadata grid ── */
+.meta-card { padding: 22px; }
+.meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+.meta-item {
+    padding: 14px;
+    background: var(--bg-soft);
+    border: 1px solid var(--bdr-soft);
+    border-radius: 10px;
+    text-align: left;
+}
+.meta-item-icon {
+    width: 28px; height: 28px;
+    background: var(--card);
+    border: 1px solid var(--bdr-soft);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--pri); font-size: 12px;
+    margin-bottom: 9px;
+}
+.meta-val {
+    font-size: 16px; font-weight: 700; color: var(--t1);
+    letter-spacing: -0.3px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+.meta-lbl {
+    font-size: 11px; color: var(--t4);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+    font-weight: 600;
+}
+@media (max-width: 768px) {
+    .meta-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── Actions ── */
+.actions-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.action-btn {
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 13.5px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    text-decoration: none;
+    transition: all 0.15s;
+}
+.action-btn.primary {
+    background: linear-gradient(135deg, var(--pri) 0%, var(--pri-dk) 100%);
+    color: white;
+    box-shadow: 0 4px 12px -2px rgba(3,105,161,0.3);
+}
+.action-btn.primary:hover {
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -3px rgba(3,105,161,0.4);
+}
+.action-btn.secondary {
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    color: var(--t1);
+}
+.action-btn.secondary:hover {
+    background: var(--bg);
+    border-color: #d1d5db;
+}
+@media (max-width: 600px) { .actions-row { grid-template-columns: 1fr; } }
+
+/* Saved tip */
+.saved-tip {
+    display: flex; align-items: center; gap: 11px;
+    padding: 12px 16px;
+    background: var(--ok-50);
+    border: 1px solid #a7f3d0;
+    border-radius: 10px;
+}
+.saved-tip i { color: var(--ok); font-size: 14px; flex-shrink: 0; }
+.saved-tip p { font-size: 12.5px; color: #047857; line-height: 1.5; }
+.saved-tip strong { color: #064e3b; font-weight: 600; }
+
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="result-wrap">
+
+    {# ────── HERO ────── #}
+    <div class="card hero">
+        <div class="hero-grid">
+            <div class="hero-left">
+                <div class="hero-eyebrow">
+                    <span class="dot"></span>
+                    Analysis complete
+                </div>
+
+                {% if p.result == 'Iceberg' %}
+                <h1 class="hero-title"><span>Iceberg</span> detected.</h1>
+                <p class="hero-sub">
+                    The model classified this SAR tile as an iceberg with high confidence.
+                    Review the probability decomposition below to see the full distribution.
+                </p>
+                {% else %}
+                <h1 class="hero-title"><span>Ship</span> detected.</h1>
+                <p class="hero-sub">
+                    The model classified this SAR tile as a vessel signature.
+                    The probability axis below shows where this prediction sits relative to the threshold.
+                </p>
+                {% endif %}
+
+                <div class="hero-tags">
+                    <div class="hero-tag">
+                        <i class="fas fa-microchip"></i>
+                        Model: <strong>{{ p.model_label }}</strong>
+                    </div>
+                    <div class="hero-tag">
+                        <i class="fas fa-bolt"></i>
+                        <strong>{{ p.inference_ms|round(1) }} ms</strong>
+                    </div>
+                    <div class="hero-tag">
+                        <i class="fas fa-sliders"></i>
+                        Threshold: <strong>{{ '%.2f' % p.threshold }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hero-right">
+                <div class="ring-stack">
+                    <svg class="ring" viewBox="0 0 240 240">
+                        <defs>
+                            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                {% if p.result == 'Iceberg' %}
+                                <stop offset="0%" stop-color="#0369a1"/>
+                                <stop offset="100%" stop-color="#38bdf8"/>
+                                {% else %}
+                                <stop offset="0%" stop-color="#b45309"/>
+                                <stop offset="100%" stop-color="#fbbf24"/>
+                                {% endif %}
+                            </linearGradient>
+                        </defs>
+                        <circle class="ring-bg" cx="120" cy="120" r="110"/>
+                        <circle class="ring-fill" cx="120" cy="120" r="110"
+                                stroke="url(#ringGrad)" id="ringFill"/>
+                    </svg>
+                    <div class="ring-center">
+                        <div class="ring-icon">
+                            {% if p.result == 'Iceberg' %}
+                                <i class="fas fa-mountain"></i>
+                            {% else %}
+                                <i class="fas fa-ship"></i>
+                            {% endif %}
+                        </div>
+                        <div class="ring-pct-wrap">
+                            <span class="ring-pct" id="ringPct">0</span><span class="ring-pct-sym">%</span>
+                        </div>
+                        <div class="ring-label">Confidence</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ────── Probability decomposition ────── #}
+    <div class="grid grid-2 mb-4" style="gap:18px">
+        <div class="card prob-card">
+            <div class="card-title">
+                <i class="fas fa-chart-column"></i>
+                Probability Decomposition
+            </div>
+
+            {% set p_ice = p.prob_iceberg %}
+            {% set p_ship = p.prob_ship %}
+
+            <div class="prob-row {% if is_ice %}winner{% else %}loser{% endif %}">
+                <div class="prob-head">
+                    <div class="prob-name">
+                        <span class="prob-dot iceberg"></span>
+                        Iceberg
+                        {% if is_ice %}<span class="winner-tag">Predicted</span>{% endif %}
+                    </div>
+                    <div class="prob-val">{{ '%.2f' % p_ice }}%</div>
+                </div>
+                <div class="prob-bar">
+                    <div class="prob-bar-fill iceberg" data-w="{{ p_ice }}"></div>
+                </div>
+            </div>
+
+            <div class="prob-row {% if not is_ice %}winner{% else %}loser{% endif %}">
+                <div class="prob-head">
+                    <div class="prob-name">
+                        <span class="prob-dot ship"></span>
+                        Ship
+                        {% if not is_ice %}<span class="winner-tag">Predicted</span>{% endif %}
+                    </div>
+                    <div class="prob-val">{{ '%.2f' % p_ship }}%</div>
+                </div>
+                <div class="prob-bar">
+                    <div class="prob-bar-fill ship" data-w="{{ p_ship }}"></div>
+                </div>
+            </div>
+        </div>
+
+        {# ── Decision number-line ── #}
+        <div class="card decision-card">
+            <div class="card-title">
+                <i class="fas fa-arrows-left-right"></i>
+                Decision Boundary
+            </div>
+
+            <div class="dec-line-wrap">
+                <div class="dec-track"></div>
+                <div class="dec-thresh" style="left: {{ (p.threshold * 100)|round(1) }}%">
+                    <div class="dec-thresh-lbl">τ = {{ '%.2f' % p.threshold }}</div>
+                </div>
+                <div class="dec-marker" id="decMarker" style="left: {{ p.prob_iceberg }}%">
+                    <div class="dec-marker-tip">P(iceberg) = {{ '%.3f' % (p.prob_iceberg / 100.0) }}</div>
+                </div>
+            </div>
+
+            <div class="dec-axis">
+                <span>0.0</span><span>0.25</span><span>0.5</span><span>0.75</span><span>1.0</span>
+            </div>
+
+            <div class="dec-zones">
+                <div class="dec-zone dec-zone-ship">
+                    <strong>Ship region</strong>
+                    P(iceberg) &lt; {{ '%.2f' % p.threshold }}
+                </div>
+                <div class="dec-zone dec-zone-ice">
+                    <strong>Iceberg region</strong>
+                    P(iceberg) ≥ {{ '%.2f' % p.threshold }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ────── Image + Metadata ────── #}
+    <div class="grid grid-2 mb-4" style="gap:18px">
+
+        <div class="card img-card">
+            <div class="card-title">
+                <i class="fas fa-image"></i>
+                Analyzed Tile
+            </div>
+            <div class="img-display">
+                <img src="/{{ p.filepath }}" alt="SAR image">
+                <div class="img-meta">
+                    <div class="img-meta-item">Resolution:<strong>{{ p.width }}×{{ p.height }}</strong></div>
+                    <div class="img-meta-item">Size:<strong>{{ (p.file_size / 1024)|round(1) }} KB</strong></div>
+                    <div class="img-meta-item">Format:<strong>SAR</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card meta-card">
+            <div class="card-title">
+                <i class="fas fa-circle-info"></i>
+                Inference Metadata
+            </div>
+            <div class="meta-grid">
+                <div class="meta-item">
+                    <div class="meta-item-icon"><i class="fas fa-brain"></i></div>
+                    <div class="meta-val">{{ p.model_label }}</div>
+                    <div class="meta-lbl">Model</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-item-icon"><i class="fas fa-stopwatch"></i></div>
+                    <div class="meta-val">{{ p.inference_ms|round(0)|int }} <span style="font-size:11px;color:var(--t4)">ms</span></div>
+                    <div class="meta-lbl">Inference</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-item-icon"><i class="fas fa-sliders"></i></div>
+                    <div class="meta-val">{{ '%.2f' % p.threshold }}</div>
+                    <div class="meta-lbl">Threshold</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-item-icon"><i class="fas fa-hashtag"></i></div>
+                    <div class="meta-val">#{{ p.id }}</div>
+                    <div class="meta-lbl">Run ID</div>
+                </div>
+            </div>
+
+            <div class="saved-tip mt-4">
+                <i class="fas fa-circle-check"></i>
+                <p><strong>Auto-saved.</strong> This prediction is stored in your history. Open History to compare past runs.</p>
+            </div>
+        </div>
+    </div>
+
+    {# ────── Actions ────── #}
+    <div class="actions-row">
+        <a href="/scan" class="action-btn primary">
+            <i class="fas fa-satellite-dish"></i> Run another scan
+        </a>
+        <a href="/history" class="action-btn secondary">
+            <i class="fas fa-clock-rotate-left"></i> View history
+        </a>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+    var confidence = {{ p.confidence }};
+    var probIce = {{ p.prob_iceberg }};
+
+    // Animate ring
+    var ringFill = document.getElementById('ringFill');
+    var C = 2 * Math.PI * 110; // r=110
+    var offset = C - (confidence / 100) * C;
+    setTimeout(function(){
+        ringFill.style.strokeDashoffset = offset;
+    }, 200);
+
+    // Animate confidence number
+    var pctEl = document.getElementById('ringPct');
+    var startTime = null;
+    var duration = 1400;
+    function animatePct(ts){
+        if (!startTime) startTime = ts;
+        var t = Math.min((ts - startTime) / duration, 1);
+        var eased = 1 - Math.pow(1 - t, 3);
+        pctEl.textContent = (eased * confidence).toFixed(t < 1 ? 0 : 1);
+        if (t < 1) requestAnimationFrame(animatePct);
+        else pctEl.textContent = confidence.toFixed(1);
+    }
+    setTimeout(function(){ requestAnimationFrame(animatePct); }, 200);
+
+    // Animate probability bars
+    setTimeout(function(){
+        document.querySelectorAll('.prob-bar-fill').forEach(function(bar){
+            bar.style.width = bar.getAttribute('data-w') + '%';
+        });
+    }, 400);
+
+    // Show decision marker
+    setTimeout(function(){
+        document.getElementById('decMarker').classList.add('shown');
+    }, 600);
+})();
+</script>
+{% endblock %}

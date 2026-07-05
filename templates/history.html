@@ -1,0 +1,452 @@
+{% extends "base.html" %}
+
+{% block title %}History — SAR Iceberg Detector{% endblock %}
+{% block page_title %}Prediction History{% endblock %}
+{% block page_crumbs %}Browse and search past analyses{% endblock %}
+
+{% block topbar_actions %}
+<a href="/scan" class="btn btn-blue btn-sm">
+    <i class="fas fa-plus"></i> New Scan
+</a>
+<button class="tb-icon-btn" title="Notifications">
+    <i class="fa-regular fa-bell"></i>
+    <span class="tb-dot"></span>
+</button>
+<div class="tb-user">
+    <div class="tb-avatar">A</div>
+    <div>
+        <div class="tb-user-name">Admin</div>
+        <div class="tb-user-role">Operator</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.h-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+    margin-bottom: 18px;
+    animation: cardIn 0.4s ease both;
+}
+.h-count {
+    font-size: 13px; color: var(--t3);
+}
+.h-count strong {
+    color: var(--t1); font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.h-controls {
+    display: flex; align-items: center; gap: 8px;
+}
+
+.h-search {
+    position: relative; width: 280px;
+}
+.h-search i {
+    position: absolute; left: 12px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--t4); font-size: 12px;
+    pointer-events: none;
+}
+.h-search input {
+    width: 100%;
+    padding: 9px 14px 9px 34px;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 9px;
+    color: var(--t1);
+    font-family: inherit; font-size: 13px;
+    transition: all 0.15s;
+}
+.h-search input:focus {
+    outline: none;
+    border-color: var(--bdr-focus);
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+.h-search input::placeholder { color: var(--t4); }
+
+.h-filters {
+    display: flex;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 9px;
+    padding: 3px;
+    gap: 2px;
+}
+.h-filter {
+    padding: 6px 12px;
+    border: none; background: none;
+    font-family: inherit;
+    font-size: 12px; font-weight: 600;
+    color: var(--t3);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.h-filter:hover { color: var(--t1); }
+.h-filter.active {
+    background: var(--bg);
+    color: var(--t1);
+    box-shadow: var(--shadow-xs);
+}
+
+.h-card {
+    padding: 0; overflow: hidden;
+    animation-delay: 0.05s;
+}
+
+.h-row {
+    display: grid;
+    grid-template-columns: 56px 110px 1fr 180px 110px 130px 28px;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--bdr-soft);
+    cursor: pointer;
+    transition: background 0.12s;
+    text-decoration: none;
+    color: inherit;
+}
+.h-row:hover { background: var(--bg-soft); }
+.h-row:last-child { border-bottom: none; }
+
+.h-thumb {
+    width: 44px; height: 44px;
+    border-radius: 9px;
+    background: var(--bg-soft);
+    border: 1px solid var(--bdr-soft);
+    overflow: hidden;
+}
+.h-thumb img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    image-rendering: pixelated;
+}
+.h-thumb .ph {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--t4); font-size: 14px;
+}
+
+.h-class {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px;
+    border-radius: 50px;
+    border: 1px solid;
+    font-size: 11.5px; font-weight: 600;
+    width: fit-content;
+}
+.h-class.iceberg {
+    background: var(--pri-50); color: var(--pri-dk);
+    border-color: var(--pri-200);
+}
+.h-class.ship {
+    background: var(--ship-50); color: #92400e;
+    border-color: #fde68a;
+}
+.h-class i { font-size: 9px; }
+
+.h-file-name {
+    font-size: 13px; font-weight: 600; color: var(--t1);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 100%;
+}
+.h-file-meta {
+    font-size: 11px; color: var(--t4);
+    margin-top: 2px;
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+}
+.h-file-meta .id {
+    color: var(--t3); font-weight: 500;
+    margin-right: 8px;
+}
+
+.h-conf {
+    display: flex; align-items: center; gap: 10px;
+}
+.h-conf-bar {
+    flex: 1;
+    height: 5px;
+    background: var(--bg);
+    border-radius: 50px;
+    overflow: hidden;
+}
+.h-conf-fill {
+    height: 100%; border-radius: 50px;
+    transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+}
+.h-conf-fill.iceberg { background: linear-gradient(90deg, var(--pri-dk), var(--pri-lt)); }
+.h-conf-fill.ship    { background: linear-gradient(90deg, #b45309, var(--ship-lt)); }
+
+.h-conf-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; font-weight: 600;
+    color: var(--t1);
+    font-variant-numeric: tabular-nums;
+    min-width: 38px;
+    text-align: right;
+}
+
+.h-model {
+    font-size: 11px; font-weight: 600;
+    padding: 3px 8px;
+    background: var(--bg);
+    border: 1px solid var(--bdr-soft);
+    border-radius: 5px;
+    color: var(--t2);
+    width: fit-content;
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+}
+
+.h-date {
+    font-size: 12px; color: var(--t3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.h-arrow {
+    color: var(--t4); font-size: 11px;
+    transition: all 0.15s;
+}
+.h-row:hover .h-arrow {
+    color: var(--pri); transform: translateX(2px);
+}
+
+/* Header */
+.h-thead {
+    display: grid;
+    grid-template-columns: 56px 110px 1fr 180px 110px 130px 28px;
+    gap: 14px;
+    padding: 12px 22px;
+    background: var(--bg-soft);
+    border-bottom: 1px solid var(--bdr);
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--t3);
+}
+
+.h-summary {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 22px;
+    background: var(--bg-soft);
+    border-top: 1px solid var(--bdr-soft);
+    font-size: 11.5px;
+    color: var(--t3);
+}
+.h-summary span { display: inline-flex; align-items: center; gap: 6px; }
+.h-summary .dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 2px;
+}
+.h-summary .dot.ice { background: linear-gradient(135deg, var(--pri), var(--pri-lt)); }
+.h-summary .dot.ship { background: linear-gradient(135deg, var(--ship), var(--ship-lt)); }
+
+/* Empty state */
+.empty {
+    text-align: center;
+    padding: 64px 24px;
+}
+.empty-icon {
+    width: 64px; height: 64px;
+    margin: 0 auto 18px;
+    border-radius: 18px;
+    background: var(--pri-50);
+    border: 1px solid var(--pri-200);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--pri); font-size: 24px;
+}
+.empty h3 {
+    font-size: 16px; font-weight: 700; color: var(--t1);
+    margin-bottom: 6px;
+}
+.empty p {
+    font-size: 13px; color: var(--t3); margin-bottom: 22px;
+    max-width: 320px; margin-left: auto; margin-right: auto;
+}
+
+@media (max-width: 1100px) {
+    .h-row, .h-thead {
+        grid-template-columns: 50px 90px 1fr 90px 100px 28px;
+    }
+    .h-col-model { display: none; }
+}
+@media (max-width: 768px) {
+    .h-row, .h-thead {
+        grid-template-columns: 44px 1fr 80px 28px;
+    }
+    .h-col-class, .h-col-date { display: none; }
+    .h-toolbar { flex-direction: column; align-items: stretch; }
+    .h-search { width: 100%; }
+    .h-controls { width: 100%; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="h-toolbar">
+    <div class="h-count">
+        Showing <strong>{{ predictions|length }}</strong>
+        {% if filt != 'all' %}<strong>{{ filt | lower }}</strong>{% endif %}
+        prediction{% if predictions|length != 1 %}s{% endif %}
+        {% if q %}for <strong>"{{ q }}"</strong>{% endif %}
+    </div>
+
+    <div class="h-controls">
+        <div class="h-search">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput"
+                   placeholder="Search by filename…"
+                   value="{{ q }}">
+        </div>
+        <div class="h-filters">
+            <button class="h-filter {% if filt == 'all' %}active{% endif %}" data-filter="all">All</button>
+            <button class="h-filter {% if filt == 'Iceberg' %}active{% endif %}" data-filter="Iceberg">Iceberg</button>
+            <button class="h-filter {% if filt == 'Ship' %}active{% endif %}" data-filter="Ship">Ship</button>
+        </div>
+    </div>
+</div>
+
+{% if predictions %}
+
+<div class="card h-card">
+    <div class="h-thead">
+        <div></div>
+        <div class="h-col-class">Class</div>
+        <div>File</div>
+        <div>Confidence</div>
+        <div class="h-col-model">Model</div>
+        <div class="h-col-date">Date</div>
+        <div></div>
+    </div>
+
+    {% for p in predictions %}
+    <a href="/result/{{ p.id }}" class="h-row" data-result="{{ p.result }}" data-name="{{ p.filename | lower }}">
+        <div class="h-thumb">
+            {% if p.filepath %}
+                <img src="/{{ p.filepath }}" alt="">
+            {% else %}
+                <div class="ph"><i class="fas fa-image"></i></div>
+            {% endif %}
+        </div>
+
+        <div class="h-col-class">
+            {% if p.result == 'Iceberg' %}
+                <span class="h-class iceberg"><i class="fas fa-mountain"></i> Iceberg</span>
+            {% else %}
+                <span class="h-class ship"><i class="fas fa-ship"></i> Ship</span>
+            {% endif %}
+        </div>
+
+        <div style="min-width:0">
+            <div class="h-file-name">{{ p.filename or 'Unknown' }}</div>
+            <div class="h-file-meta">
+                <span class="id">#{{ p.id }}</span>
+                {{ (p.file_size / 1024)|round(1) }} KB · {{ p.width }}×{{ p.height }}
+            </div>
+        </div>
+
+        <div class="h-conf">
+            <div class="h-conf-bar">
+                <div class="h-conf-fill {% if p.result == 'Iceberg' %}iceberg{% else %}ship{% endif %}"
+                     data-w="{{ p.confidence }}"></div>
+            </div>
+            <span class="h-conf-pct">{{ p.confidence }}%</span>
+        </div>
+
+        <div class="h-col-model">
+            <span class="h-model">{{ p.model }}</span>
+        </div>
+
+        <div class="h-col-date">
+            <span class="h-date">{{ p.created_at[:16] }}</span>
+        </div>
+
+        <div><i class="fas fa-chevron-right h-arrow"></i></div>
+    </a>
+    {% endfor %}
+
+    {% set ice_count = predictions | selectattr('result', 'equalto', 'Iceberg') | list | length %}
+    {% set ship_count = predictions | selectattr('result', 'equalto', 'Ship') | list | length %}
+    <div class="h-summary">
+        <span>Total: <strong>{{ predictions|length }}</strong></span>
+        <span>
+            <span class="dot ice"></span> {{ ice_count }} iceberg{{ '' if ice_count == 1 else 's' }}
+            &nbsp;·&nbsp;
+            <span class="dot ship"></span> {{ ship_count }} ship{{ '' if ship_count == 1 else 's' }}
+        </span>
+    </div>
+</div>
+
+{% else %}
+
+<div class="card">
+    <div class="empty">
+        <div class="empty-icon"><i class="fas fa-inbox"></i></div>
+        <h3>No predictions yet</h3>
+        <p>
+            {% if q or filt != 'all' %}
+                No predictions match your filter. Try clearing the search or switching tabs.
+            {% else %}
+                Upload a SAR tile to start building your detection history.
+            {% endif %}
+        </p>
+        <a href="/scan" class="btn btn-blue">
+            <i class="fas fa-satellite-dish"></i> Run first scan
+        </a>
+    </div>
+</div>
+
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+    // Animate confidence bars
+    setTimeout(function(){
+        document.querySelectorAll('.h-conf-fill').forEach(function(bar){
+            bar.style.width = bar.getAttribute('data-w') + '%';
+        });
+    }, 100);
+
+    // Search (live)
+    var searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+        searchInput.addEventListener('input', function(){
+            var q = this.value.toLowerCase().trim();
+            var rows = document.querySelectorAll('.h-row');
+            rows.forEach(function(row){
+                var name = row.getAttribute('data-name') || '';
+                row.style.display = name.indexOf(q) !== -1 ? '' : 'none';
+            });
+        });
+
+        // Submit on Enter -> server-side query
+        searchInput.addEventListener('keydown', function(e){
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var q = encodeURIComponent(this.value.trim());
+                var f = document.querySelector('.h-filter.active').getAttribute('data-filter');
+                window.location = '/history?q=' + q + (f !== 'all' ? '&filter=' + f : '');
+            }
+        });
+    }
+
+    // Filter buttons
+    document.querySelectorAll('.h-filter').forEach(function(btn){
+        btn.addEventListener('click', function(){
+            var f = this.getAttribute('data-filter');
+            var q = searchInput ? encodeURIComponent(searchInput.value.trim()) : '';
+            window.location = '/history?filter=' + f + (q ? '&q=' + q : '');
+        });
+    });
+})();
+</script>
+{% endblock %}

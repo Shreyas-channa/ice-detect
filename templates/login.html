@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in — SAR Iceberg Detector</title>
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%230369a1' d='M32 6 L52 50 H12 Z'/%3E%3C/svg%3E">
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+*,*::before,*::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+    --bg: #f7f8fa; --card: #ffffff;
+    --bdr: #e5e7eb; --bdr-soft: #eef0f3; --bdr-focus: #93c5fd;
+    --t1: #0b1220; --t2: #374151; --t3: #6b7280; --t4: #9ca3af;
+    --pri: #0369a1; --pri-dk: #075985; --pri-lt: #0ea5e9;
+    --pri-50: #f0f9ff; --pri-100: #e0f2fe; --pri-200: #bae6fd;
+    --err: #dc2626; --err-50: #fef2f2;
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--t2);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+}
+
+/* Split layout */
+.split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
+}
+
+/* ── Left: brand panel ── */
+.brand {
+    position: relative;
+    background:
+        radial-gradient(ellipse 600px 400px at 20% 30%, rgba(14,165,233,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 500px 350px at 80% 70%, rgba(3,105,161,0.08) 0%, transparent 60%),
+        linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%);
+    padding: 40px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+}
+
+.brand::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(3,105,161,0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(3,105,161,0.045) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 75%);
+    pointer-events: none;
+}
+
+.scan-bar {
+    position: absolute;
+    left: 0; right: 0;
+    height: 1.5px;
+    background: linear-gradient(90deg,
+        transparent 5%, rgba(14,165,233,0.6) 50%, transparent 95%);
+    box-shadow: 0 0 16px rgba(14,165,233,0.45);
+    animation: scanY 8s linear infinite;
+    pointer-events: none;
+}
+@keyframes scanY {
+    0% { top: -2px; opacity: 0; }
+    8% { opacity: 1; } 92% { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+}
+
+.brand-top {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; gap: 12px;
+}
+.brand-mark {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--pri) 0%, var(--pri-lt) 100%);
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    color: white;
+    box-shadow: 0 4px 12px -2px rgba(3,105,161,0.4);
+}
+.brand-mark svg { width: 20px; height: 20px; }
+.brand-name {
+    font-size: 15px; font-weight: 700; color: var(--t1);
+    letter-spacing: -0.2px;
+}
+.brand-tag {
+    font-size: 11px; color: var(--t3); margin-top: 1px;
+}
+
+/* SAR-style decorative visual */
+.brand-viz {
+    position: relative; z-index: 1;
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    margin: 32px 0;
+}
+
+/* Concentric rings — radar feel */
+.radar {
+    position: relative;
+    width: 360px; height: 360px;
+    max-width: 80%;
+}
+.radar svg { width: 100%; height: 100%; }
+
+.brand-meta {
+    position: relative; z-index: 1;
+}
+.brand-headline {
+    font-size: 28px; font-weight: 700;
+    color: var(--t1);
+    letter-spacing: -0.7px; line-height: 1.18;
+    margin-bottom: 10px;
+}
+.brand-headline span {
+    background: linear-gradient(135deg, var(--pri) 0%, var(--pri-lt) 100%);
+    background-clip: text; -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.brand-sub {
+    font-size: 14px; color: var(--t3);
+    line-height: 1.55; max-width: 380px;
+}
+
+.brand-stats {
+    display: flex; gap: 28px; margin-top: 22px;
+}
+.bs-item .bs-val {
+    font-size: 19px; font-weight: 700; color: var(--t1);
+    letter-spacing: -0.4px;
+}
+.bs-item .bs-lbl {
+    font-size: 11px; color: var(--t4); margin-top: 1px;
+    text-transform: uppercase; letter-spacing: 0.6px; font-weight: 500;
+}
+
+/* ── Right: form ── */
+.form-side {
+    background: var(--card);
+    padding: 48px;
+    display: flex; flex-direction: column;
+    justify-content: center;
+    overflow-y: auto;
+}
+.form-wrap {
+    width: 100%; max-width: 380px; margin: 0 auto;
+}
+
+.form-head { margin-bottom: 28px; }
+.form-head h1 {
+    font-size: 22px; font-weight: 700; color: var(--t1);
+    letter-spacing: -0.4px; margin-bottom: 6px;
+}
+.form-head p {
+    font-size: 13.5px; color: var(--t3);
+}
+
+.fld { margin-bottom: 14px; }
+.fld label {
+    display: block;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--t1);
+    margin-bottom: 6px;
+    letter-spacing: 0.05px;
+}
+.iw { position: relative; }
+.iw input {
+    width: 100%;
+    padding: 10px 14px 10px 38px;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 9px;
+    color: var(--t1);
+    font-family: inherit; font-size: 14px;
+    transition: all 0.15s;
+}
+.iw input:focus {
+    outline: none;
+    border-color: var(--bdr-focus);
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+    background: white;
+}
+.iw input::placeholder { color: var(--t4); }
+.iw .ic {
+    position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+    color: var(--t4); font-size: 13px;
+    pointer-events: none;
+    transition: color 0.15s;
+}
+.iw input:focus + .ic, .iw:focus-within .ic { color: var(--pri); }
+
+.eye {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    background: none; border: none;
+    color: var(--t4); cursor: pointer;
+    padding: 4px; border-radius: 4px;
+    transition: color 0.15s;
+}
+.eye:hover { color: var(--t2); }
+
+.opts {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 6px 0 22px;
+    font-size: 12.5px;
+}
+.ck {
+    display: inline-flex; align-items: center; gap: 8px;
+    cursor: pointer; user-select: none;
+    color: var(--t2); font-weight: 500;
+}
+.ck input { display: none; }
+.cb {
+    width: 16px; height: 16px;
+    border: 1.5px solid var(--bdr);
+    border-radius: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    background: var(--card);
+}
+.cb i {
+    color: white; font-size: 9px; opacity: 0;
+    transition: opacity 0.15s;
+}
+.ck input:checked ~ .cb {
+    background: var(--pri);
+    border-color: var(--pri);
+}
+.ck input:checked ~ .cb i { opacity: 1; }
+.fg { color: var(--pri); font-weight: 500; font-size: 12.5px; }
+.fg:hover { color: var(--pri-dk); }
+
+.btn {
+    width: 100%;
+    padding: 11px 18px;
+    background: var(--t1); color: white;
+    border: none; border-radius: 9px;
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    position: relative;
+}
+.btn:hover {
+    background: #1f2937;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px -2px rgba(0,0,0,0.2);
+}
+.btn .sp {
+    display: none;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+.btn.ld .tx { opacity: 0; }
+.btn.ld .sp { display: block; position: absolute; }
+.btn.ld { pointer-events: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.err {
+    display: flex; align-items: center; gap: 9px;
+    padding: 10px 13px;
+    background: var(--err-50);
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    color: #991b1b;
+    font-size: 12.5px;
+    margin-bottom: 16px;
+    animation: shakeIn 0.4s ease;
+}
+.err i { color: var(--err); flex-shrink: 0; }
+@keyframes shakeIn {
+    from { opacity: 0; transform: translateX(-6px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+.sep {
+    display: flex; align-items: center; gap: 12px;
+    margin: 22px 0;
+    color: var(--t4); font-size: 11px;
+    text-transform: uppercase; letter-spacing: 1px; font-weight: 600;
+}
+.sep::before, .sep::after {
+    content: ''; flex: 1; height: 1px;
+    background: var(--bdr);
+}
+
+.dm {
+    display: flex; align-items: center; gap: 11px;
+    padding: 11px 14px;
+    background: var(--bg); border: 1px dashed var(--bdr);
+    border-radius: 9px;
+    cursor: pointer; transition: all 0.15s;
+}
+.dm:hover {
+    background: var(--pri-50);
+    border-color: var(--pri-200);
+}
+.dm-icon {
+    width: 28px; height: 28px;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--pri); font-size: 12px;
+    flex-shrink: 0;
+}
+.dm-text { flex: 1; }
+.dm-l {
+    font-size: 11px; color: var(--t4);
+    text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600;
+    margin-bottom: 1px;
+}
+.dm-v {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; color: var(--t1); font-weight: 500;
+}
+.dm-hint {
+    font-size: 11px; color: var(--pri); font-weight: 600;
+    opacity: 0; transition: opacity 0.15s;
+}
+.dm:hover .dm-hint { opacity: 1; }
+
+.foot {
+    text-align: center; margin-top: 24px;
+    font-size: 11.5px; color: var(--t4);
+}
+.foot-bdg {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 6px;
+    padding: 3px 10px; background: #ecfdf5;
+    border: 1px solid #a7f3d0; border-radius: 50px;
+    color: #047857; font-size: 10.5px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+/* Toast */
+.tst {
+    position: fixed; bottom: 22px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--t1); color: white;
+    padding: 9px 18px; border-radius: 50px;
+    font-size: 12.5px;
+    display: flex; align-items: center; gap: 7px;
+    z-index: 100;
+    transition: transform 0.4s cubic-bezier(0.16,1,0.3,1);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+.tst.on { transform: translateX(-50%) translateY(0); }
+.tst i { color: #6ee7b7; }
+
+@media (max-width: 900px) {
+    .split { grid-template-columns: 1fr; }
+    .brand { display: none; }
+    body { overflow: auto; }
+    .form-side { padding: 40px 24px; min-height: 100vh; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="split">
+
+    {# ────── Left: brand visual ────── #}
+    <div class="brand">
+        <div class="scan-bar"></div>
+
+        <div class="brand-top">
+            <div class="brand-mark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 18 L7 9 L12 14 L17 6 L22 18 Z" fill="currentColor"/>
+                </svg>
+            </div>
+            <div>
+                <div class="brand-name">SAR Iceberg Detector</div>
+                <div class="brand-tag">Synthetic Aperture Radar · Deep Learning</div>
+            </div>
+        </div>
+
+        <div class="brand-viz">
+            <div class="radar">
+                <svg viewBox="0 0 360 360">
+                    <defs>
+                        <radialGradient id="rg1" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.15"/>
+                            <stop offset="60%" stop-color="#0ea5e9" stop-opacity="0.05"/>
+                            <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+                        </radialGradient>
+                        <linearGradient id="sweep" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0"/>
+                            <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.55"/>
+                        </linearGradient>
+                    </defs>
+
+                    <circle cx="180" cy="180" r="170" fill="url(#rg1)"/>
+
+                    <!-- Concentric rings -->
+                    <g fill="none" stroke="#0369a1" stroke-opacity="0.18" stroke-width="1">
+                        <circle cx="180" cy="180" r="40"/>
+                        <circle cx="180" cy="180" r="80"/>
+                        <circle cx="180" cy="180" r="120"/>
+                        <circle cx="180" cy="180" r="160"/>
+                    </g>
+
+                    <!-- Crosshairs -->
+                    <g stroke="#0369a1" stroke-opacity="0.15" stroke-width="1" stroke-dasharray="3 4">
+                        <line x1="180" y1="20" x2="180" y2="340"/>
+                        <line x1="20" y1="180" x2="340" y2="180"/>
+                    </g>
+
+                    <!-- Sweep -->
+                    <g style="transform-origin: 180px 180px; animation: sweepRot 6s linear infinite;">
+                        <path d="M 180 180 L 340 180 A 160 160 0 0 0 180 20 Z" fill="url(#sweep)" opacity="0.4"/>
+                        <line x1="180" y1="180" x2="340" y2="180" stroke="#0ea5e9" stroke-width="1.5" opacity="0.7"/>
+                    </g>
+
+                    <!-- Detection points -->
+                    <g>
+                        <circle cx="118" cy="142" r="4" fill="#0ea5e9">
+                            <animate attributeName="opacity" values="0.3;1;0.3" dur="2.4s" repeatCount="indefinite"/>
+                        </circle>
+                        <circle cx="118" cy="142" r="4" fill="#0ea5e9" opacity="0.4">
+                            <animate attributeName="r" values="4;14;4" dur="2.4s" repeatCount="indefinite"/>
+                            <animate attributeName="opacity" values="0.5;0;0.5" dur="2.4s" repeatCount="indefinite"/>
+                        </circle>
+
+                        <circle cx="240" cy="220" r="3.5" fill="#f59e0b">
+                            <animate attributeName="opacity" values="0.4;1;0.4" dur="3s" begin="0.8s" repeatCount="indefinite"/>
+                        </circle>
+                        <circle cx="240" cy="220" r="3.5" fill="#f59e0b" opacity="0.4">
+                            <animate attributeName="r" values="3.5;12;3.5" dur="3s" begin="0.8s" repeatCount="indefinite"/>
+                            <animate attributeName="opacity" values="0.5;0;0.5" dur="3s" begin="0.8s" repeatCount="indefinite"/>
+                        </circle>
+
+                        <circle cx="220" cy="120" r="3" fill="#0ea5e9">
+                            <animate attributeName="opacity" values="0.3;0.9;0.3" dur="2.7s" begin="1.4s" repeatCount="indefinite"/>
+                        </circle>
+                        <circle cx="100" cy="240" r="3" fill="#0ea5e9">
+                            <animate attributeName="opacity" values="0.3;0.9;0.3" dur="2.5s" begin="0.4s" repeatCount="indefinite"/>
+                        </circle>
+                    </g>
+
+                    <!-- Center dot -->
+                    <circle cx="180" cy="180" r="3" fill="#0369a1"/>
+                </svg>
+
+                <style>
+                    @keyframes sweepRot { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+                </style>
+            </div>
+        </div>
+
+        <div class="brand-meta">
+            <h2 class="brand-headline">Detect ice from <span>orbit</span>.</h2>
+            <p class="brand-sub">
+                Classify Synthetic Aperture Radar tiles as iceberg or vessel using
+                deep convolutional networks — calibrated, fast, and built on the
+                Statoil/C-CORE benchmark.
+            </p>
+            <div class="brand-stats">
+                <div class="bs-item">
+                    <div class="bs-val">86.7%</div>
+                    <div class="bs-lbl">CNN Accuracy</div>
+                </div>
+                <div class="bs-item">
+                    <div class="bs-val">75 × 75</div>
+                    <div class="bs-lbl">Native Tile</div>
+                </div>
+                <div class="bs-item">
+                    <div class="bs-val">3</div>
+                    <div class="bs-lbl">Models</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ────── Right: form ────── #}
+    <div class="form-side">
+        <div class="form-wrap">
+
+            <div class="form-head">
+                <h1>Welcome back</h1>
+                <p>Sign in to continue your iceberg detection workflow.</p>
+            </div>
+
+            {% if error %}
+            <div class="err">
+                <i class="fas fa-circle-exclamation"></i>
+                <span>{{ error }}</span>
+            </div>
+            {% endif %}
+
+            <form method="POST" action="/login" id="fm" autocomplete="on">
+                <div class="fld">
+                    <label>Username</label>
+                    <div class="iw">
+                        <input type="text" name="username" placeholder="admin" required autofocus autocomplete="username">
+                        <i class="fas fa-user ic"></i>
+                    </div>
+                </div>
+
+                <div class="fld">
+                    <label>Password</label>
+                    <div class="iw">
+                        <input type="password" name="password" id="pw" placeholder="••••" required autocomplete="current-password">
+                        <i class="fas fa-lock ic"></i>
+                        <button type="button" class="eye" id="eye" aria-label="Toggle password">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="opts">
+                    <label class="ck">
+                        <input type="checkbox" name="remember">
+                        <span class="cb"><i class="fas fa-check"></i></span>
+                        Remember me
+                    </label>
+                    <a href="#" class="fg">Forgot password?</a>
+                </div>
+
+                <button type="submit" class="btn" id="btn">
+                    <span class="tx">Sign in</span>
+                    <div class="sp"></div>
+                </button>
+            </form>
+
+            <div class="sep">Demo Access</div>
+
+            <div class="dm" id="dm" role="button" tabindex="0">
+                <div class="dm-icon"><i class="fas fa-flask"></i></div>
+                <div class="dm-text">
+                    <div class="dm-l">Demo credentials</div>
+                    <div class="dm-v">admin / 1234</div>
+                </div>
+                <div class="dm-hint">Auto-fill →</div>
+            </div>
+
+            <div class="foot">
+                Secure access · audited & logged
+                <div>
+                    <span class="foot-bdg">
+                        <i class="fas fa-shield-halved"></i> Encrypted session
+                    </span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div class="tst" id="tst">
+    <i class="fas fa-circle-check"></i>
+    <span id="tstT"></span>
+</div>
+
+<script>
+(function(){
+    var pw = document.getElementById('pw');
+    var eye = document.getElementById('eye');
+    eye.onclick = function(){
+        var hidden = pw.type === 'password';
+        pw.type = hidden ? 'text' : 'password';
+        eye.querySelector('i').className = hidden ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+    };
+
+    var dm = document.getElementById('dm');
+    function fillDemo(){
+        var ins = document.querySelectorAll('.iw input');
+        ins[0].value = 'admin';
+        ins[1].value = '1234';
+        ins[0].focus();
+        toast('Demo credentials filled');
+    }
+    dm.onclick = fillDemo;
+    dm.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fillDemo(); } };
+
+    function toast(m){
+        var t = document.getElementById('tst');
+        document.getElementById('tstT').textContent = m;
+        t.classList.add('on');
+        setTimeout(function(){ t.classList.remove('on'); }, 2000);
+    }
+
+    document.getElementById('fm').addEventListener('submit', function(){
+        if (this.checkValidity()) document.getElementById('btn').classList.add('ld');
+    });
+})();
+</script>
+</body>
+</html>

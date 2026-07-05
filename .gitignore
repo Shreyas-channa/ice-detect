@@ -1,0 +1,52 @@
+# -------------------------
+# Python
+# -------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Jupyter / IPython
+.ipynb_checkpoints/
+*.ipynb
+
+# Logs & debug
+logs/
+*.log
+
+# Checkpoints & model artifacts
+checkpoints/
+*.pt
+*.pth
+
+# TensorBoard
+runs/
+events.out.tfevents.*
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+
+# VS Code / IDE settings
+.vscode/
+.idea/
+*.code-workspace
+
+# Data (large or raw) - keep processed metadata small
+data/train.json
+data/test.json
+data/raw/
+data/tmp/
+data/images/

@@ -1,0 +1,683 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — SAR Iceberg Detector{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_crumbs %}Overview · Real-time analytics{% endblock %}
+
+{% block topbar_actions %}
+<a href="/scan" class="btn btn-blue btn-sm">
+    <i class="fas fa-plus"></i> New Scan
+</a>
+<button class="tb-icon-btn" title="Notifications">
+    <i class="fa-regular fa-bell"></i>
+    <span class="tb-dot"></span>
+</button>
+<div class="tb-user">
+    <div class="tb-avatar">A</div>
+    <div>
+        <div class="tb-user-name">Admin</div>
+        <div class="tb-user-role">Operator</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.welcome {
+    margin-bottom: 24px;
+    animation: cardIn 0.4s ease both;
+}
+.welcome h2 {
+    font-size: 22px; font-weight: 700; color: var(--t1);
+    letter-spacing: -0.4px; margin-bottom: 4px;
+}
+.welcome h2 span {
+    background: linear-gradient(135deg, var(--pri) 0%, var(--pri-lt) 100%);
+    background-clip: text; -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.welcome p {
+    font-size: 13.5px; color: var(--t3);
+}
+
+/* stat icon variants */
+.icn-blue   { background: var(--pri-50);  color: var(--pri); }
+.icn-cyan   { background: #ecfeff;        color: #0891b2; }
+.icn-amber  { background: var(--ship-50); color: var(--ship); }
+.icn-emerald{ background: var(--ok-50);   color: var(--ok); }
+
+.spark { width: 100%; height: 32px; margin-top: 12px; }
+
+/* ── Distribution donut ── */
+.dist-card { padding: 22px; }
+.dist-wrap {
+    display: flex; align-items: center; gap: 22px;
+    margin-top: 4px;
+}
+.donut-svg {
+    width: 160px; height: 160px; flex-shrink: 0;
+}
+.donut-center {
+    position: relative;
+}
+.donut-center .dc-num {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+}
+.dc-num .dc-val {
+    font-size: 26px; font-weight: 700;
+    color: var(--t1); letter-spacing: -0.6px;
+    font-variant-numeric: tabular-nums;
+}
+.dc-num .dc-lbl {
+    font-size: 10px; color: var(--t4);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-top: 1px;
+}
+.dist-legend { flex: 1; display: flex; flex-direction: column; gap: 11px; }
+.dl-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    background: var(--bg-soft);
+    border-radius: 9px;
+    border: 1px solid var(--bdr-soft);
+}
+.dl-dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    flex-shrink: 0;
+}
+.dl-dot.iceberg { background: linear-gradient(135deg, var(--pri), var(--pri-lt)); }
+.dl-dot.ship    { background: linear-gradient(135deg, var(--ship), var(--ship-lt)); }
+.dl-info { flex: 1; min-width: 0; }
+.dl-name {
+    font-size: 12.5px; font-weight: 600;
+    color: var(--t1);
+}
+.dl-pct {
+    font-size: 11px; color: var(--t3); margin-top: 1px;
+    font-variant-numeric: tabular-nums;
+}
+.dl-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px; font-weight: 600; color: var(--t1);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Activity / time chart ── */
+.act-card { padding: 22px; }
+.act-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+}
+.act-tabs {
+    display: flex; gap: 4px;
+    background: var(--bg);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--bdr-soft);
+}
+.act-tab {
+    padding: 5px 11px;
+    font-size: 11.5px; font-weight: 600;
+    color: var(--t3);
+    border-radius: 6px;
+    cursor: pointer;
+    border: none; background: none;
+    transition: all 0.15s;
+}
+.act-tab.active {
+    background: var(--card);
+    color: var(--t1);
+    box-shadow: var(--shadow-xs);
+}
+
+.act-chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 240px;
+}
+#actChart { width: 100% !important; height: 100% !important; }
+
+/* ── Model comparison ── */
+.mdl-card { padding: 22px; }
+.mdl-row {
+    margin-bottom: 14px;
+}
+.mdl-row:last-child { margin-bottom: 0; }
+.mdl-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 7px;
+}
+.mdl-name {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--t1);
+}
+.mdl-tag {
+    font-size: 10px; font-weight: 600;
+    padding: 2px 6px;
+    background: var(--pri-50); color: var(--pri);
+    border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.4px;
+}
+.mdl-vals {
+    display: flex; gap: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+}
+.mdl-vals span {
+    color: var(--t3);
+}
+.mdl-vals strong {
+    color: var(--t1); margin-left: 4px;
+    font-weight: 600;
+}
+.mdl-bars {
+    display: flex; gap: 6px;
+}
+.mdl-bar {
+    flex: 1;
+    height: 6px;
+    background: var(--bg);
+    border-radius: 50px;
+    overflow: hidden;
+    position: relative;
+}
+.mdl-bar-fill {
+    height: 100%; border-radius: 50px;
+    background: linear-gradient(90deg, var(--pri-dk), var(--pri-lt));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 1s cubic-bezier(0.4,0,0.2,1);
+}
+.mdl-bar.f1 .mdl-bar-fill {
+    background: linear-gradient(90deg, #0891b2, #06b6d4);
+}
+.mdl-leg {
+    display: flex; gap: 14px; margin-top: 10px;
+    font-size: 11px; color: var(--t3);
+}
+.mdl-leg-dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 2px;
+    margin-right: 5px; vertical-align: middle;
+}
+
+/* ── Recent ── */
+.rc-card { padding: 0; overflow: hidden; }
+.rc-head {
+    padding: 18px 22px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+}
+.rc-head .card-title { margin: 0; }
+.rc-list { padding: 0 8px 8px; }
+.rc-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px;
+    border-radius: 9px;
+    transition: background 0.12s;
+    cursor: pointer;
+    text-decoration: none; color: inherit;
+}
+.rc-row:hover { background: var(--bg-soft); }
+.rc-thumb {
+    width: 38px; height: 38px;
+    border-radius: 8px;
+    background: var(--bg-soft);
+    border: 1px solid var(--bdr-soft);
+    overflow: hidden; flex-shrink: 0;
+}
+.rc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rc-thumb .ph {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--t4); font-size: 13px;
+}
+.rc-info { flex: 1; min-width: 0; }
+.rc-name {
+    font-size: 12.5px; font-weight: 600; color: var(--t1);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rc-meta {
+    font-size: 11px; color: var(--t4); margin-top: 1px;
+    font-variant-numeric: tabular-nums;
+}
+.rc-pct {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--t1);
+}
+.rc-empty {
+    text-align: center; padding: 40px 20px;
+    color: var(--t4);
+}
+.rc-empty i { font-size: 28px; opacity: 0.4; margin-bottom: 10px; }
+.rc-empty p { font-size: 13px; margin-bottom: 14px; }
+
+/* ── Tip ── */
+.tip {
+    display: flex; align-items: flex-start; gap: 11px;
+    padding: 14px 18px;
+    background: linear-gradient(135deg, var(--pri-50) 0%, #f0fdfa 100%);
+    border: 1px solid var(--pri-200);
+    border-radius: var(--r-lg);
+    margin-top: 18px;
+}
+.tip-icn {
+    width: 32px; height: 32px;
+    background: var(--card);
+    border: 1px solid var(--pri-200);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--pri); font-size: 13px;
+    flex-shrink: 0;
+}
+.tip p { font-size: 13px; color: var(--pri-dk); line-height: 1.55; }
+.tip strong { color: var(--t1); }
+
+@media (max-width: 1100px) {
+    .dist-wrap { flex-direction: column; gap: 18px; }
+    .donut-svg { width: 140px; height: 140px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Welcome ── #}
+<div class="welcome">
+    <h2>Welcome back, <span>Admin</span></h2>
+    <p>Here's what's happening with your iceberg detection workflow today.</p>
+</div>
+
+{# ── Stat cards ── #}
+<div class="grid grid-4 mb-6">
+    <div class="stat" style="animation-delay:.04s">
+        <div class="stat-top">
+            <div class="stat-icon icn-blue"><i class="fas fa-chart-bar"></i></div>
+            <span class="stat-trend up"><i class="fas fa-arrow-up" style="font-size:9px"></i> Active</span>
+        </div>
+        <div class="stat-val tnum">{{ total }}</div>
+        <div class="stat-lbl">Total predictions</div>
+    </div>
+
+    <div class="stat" style="animation-delay:.08s">
+        <div class="stat-top">
+            <div class="stat-icon icn-cyan"><i class="fas fa-mountain"></i></div>
+            <span class="stat-trend up"><i class="fas fa-snowflake" style="font-size:9px"></i> Iceberg</span>
+        </div>
+        <div class="stat-val tnum">{{ icebergs }}</div>
+        <div class="stat-lbl">Icebergs detected</div>
+    </div>
+
+    <div class="stat" style="animation-delay:.12s">
+        <div class="stat-top">
+            <div class="stat-icon icn-amber"><i class="fas fa-ship"></i></div>
+            <span class="stat-trend flat"><i class="fas fa-anchor" style="font-size:9px"></i> Vessel</span>
+        </div>
+        <div class="stat-val tnum">{{ ships }}</div>
+        <div class="stat-lbl">Ships detected</div>
+    </div>
+
+    <div class="stat" style="animation-delay:.16s">
+        <div class="stat-top">
+            <div class="stat-icon icn-emerald"><i class="fas fa-bullseye"></i></div>
+            <span class="stat-trend up"><i class="fas fa-check" style="font-size:9px"></i> Calibrated</span>
+        </div>
+        <div class="stat-val tnum">{{ avg_conf }}<span style="font-size:18px;color:var(--t4);font-weight:600">%</span></div>
+        <div class="stat-lbl">Average confidence</div>
+    </div>
+</div>
+
+{# ── Activity + Distribution ── #}
+<div class="grid grid-2-1 mb-6">
+
+    {# Activity chart #}
+    <div class="card act-card">
+        <div class="act-head">
+            <div class="card-title" style="margin:0">
+                <i class="fas fa-chart-line"></i>
+                Detection Activity
+            </div>
+            <div class="act-tabs">
+                <button class="act-tab active" data-range="14">14 days</button>
+                <button class="act-tab" data-range="7">7 days</button>
+            </div>
+        </div>
+        <div class="act-chart-wrap">
+            <canvas id="actChart"></canvas>
+        </div>
+        <div class="mdl-leg mt-3">
+            <span><span class="mdl-leg-dot" style="background:linear-gradient(135deg,var(--pri),var(--pri-lt))"></span> Iceberg</span>
+            <span><span class="mdl-leg-dot" style="background:linear-gradient(135deg,var(--ship),var(--ship-lt))"></span> Ship</span>
+        </div>
+    </div>
+
+    {# Distribution #}
+    <div class="card dist-card">
+        <div class="card-title">
+            <i class="fas fa-chart-pie"></i>
+            Class Distribution
+        </div>
+
+        <div class="dist-wrap">
+            <div class="donut-center">
+                <svg class="donut-svg" viewBox="0 0 160 160">
+                    <defs>
+                        <linearGradient id="grdIce" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#0369a1"/>
+                            <stop offset="100%" stop-color="#38bdf8"/>
+                        </linearGradient>
+                        <linearGradient id="grdShip" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#d97706"/>
+                            <stop offset="100%" stop-color="#fbbf24"/>
+                        </linearGradient>
+                    </defs>
+                    <circle cx="80" cy="80" r="64" fill="none" stroke="#f1f5f9" stroke-width="14"/>
+                    <circle cx="80" cy="80" r="64" fill="none"
+                            stroke="url(#grdShip)" stroke-width="14"
+                            stroke-dasharray="402"
+                            stroke-dashoffset="402"
+                            stroke-linecap="round"
+                            transform="rotate(-90 80 80)"
+                            id="donutShip"/>
+                    <circle cx="80" cy="80" r="64" fill="none"
+                            stroke="url(#grdIce)" stroke-width="14"
+                            stroke-dasharray="402"
+                            stroke-dashoffset="402"
+                            stroke-linecap="round"
+                            transform="rotate(-90 80 80)"
+                            id="donutIce"/>
+                </svg>
+                <div class="dc-num">
+                    <div class="dc-val tnum" id="donutTotal">{{ total }}</div>
+                    <div class="dc-lbl">Total</div>
+                </div>
+            </div>
+
+            <div class="dist-legend">
+                <div class="dl-row">
+                    <div class="dl-dot iceberg"></div>
+                    <div class="dl-info">
+                        <div class="dl-name">Iceberg</div>
+                        <div class="dl-pct" id="icePct">0%</div>
+                    </div>
+                    <div class="dl-count">{{ icebergs }}</div>
+                </div>
+                <div class="dl-row">
+                    <div class="dl-dot ship"></div>
+                    <div class="dl-info">
+                        <div class="dl-name">Ship</div>
+                        <div class="dl-pct" id="shipPct">0%</div>
+                    </div>
+                    <div class="dl-count">{{ ships }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{# ── Model performance + Recent ── #}
+<div class="grid grid-2 mb-6">
+
+    {# Model comparison #}
+    <div class="card mdl-card">
+        <div class="card-title">
+            <i class="fas fa-microchip"></i>
+            Model Performance
+            <span style="font-size:10px;font-weight:500;color:var(--t4);margin-left:auto;letter-spacing:0">on Kaggle SAR</span>
+        </div>
+
+        {% set rank = ['cnn', 'vgg16', 'resnet50'] %}
+        {% for k in rank %}
+            {% set m = model_metrics[k] %}
+            <div class="mdl-row">
+                <div class="mdl-head">
+                    <div class="mdl-name">
+                        {{ {'cnn':'CNN','vgg16':'VGG16','resnet50':'ResNet50'}[k] }}
+                        {% if k == 'cnn' %}
+                        <span class="mdl-tag">Best</span>
+                        {% endif %}
+                    </div>
+                    <div class="mdl-vals">
+                        <span>Acc <strong>{{ (m.acc * 100)|round(1) }}%</strong></span>
+                        <span>F1 <strong>{{ (m.f1 * 100)|round(1) }}%</strong></span>
+                    </div>
+                </div>
+                <div class="mdl-bars">
+                    <div class="mdl-bar acc">
+                        <div class="mdl-bar-fill" style="width:100%" data-w="{{ (m.acc * 100)|round(1) }}"></div>
+                    </div>
+                    <div class="mdl-bar f1">
+                        <div class="mdl-bar-fill" style="width:100%" data-w="{{ (m.f1 * 100)|round(1) }}"></div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+
+        <div class="mdl-leg" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--bdr-soft)">
+            <span><span class="mdl-leg-dot" style="background:linear-gradient(90deg,var(--pri-dk),var(--pri-lt))"></span> Accuracy</span>
+            <span><span class="mdl-leg-dot" style="background:linear-gradient(90deg,#0891b2,#06b6d4)"></span> F1 Score</span>
+        </div>
+    </div>
+
+    {# Recent predictions #}
+    <div class="card rc-card">
+        <div class="rc-head">
+            <div class="card-title" style="margin:0">
+                <i class="fas fa-clock-rotate-left"></i>
+                Recent Predictions
+            </div>
+            <a href="/history" class="btn btn-ghost btn-sm">
+                View all <i class="fas fa-arrow-right" style="font-size:10px"></i>
+            </a>
+        </div>
+
+        <div class="rc-list">
+            {% if recent %}
+                {% for r in recent %}
+                <a href="/result/{{ r.id }}" class="rc-row">
+                    <div class="rc-thumb">
+                        {% if r.filepath %}
+                            <img src="/{{ r.filepath }}" alt="">
+                        {% else %}
+                            <div class="ph"><i class="fas fa-image"></i></div>
+                        {% endif %}
+                    </div>
+                    <div class="rc-info">
+                        <div class="rc-name">{{ r.filename }}</div>
+                        <div class="rc-meta">
+                            {% if r.result == 'Iceberg' %}
+                                <span class="badge badge-pri" style="font-size:9.5px;padding:1px 6px">Iceberg</span>
+                            {% else %}
+                                <span class="badge badge-warn" style="font-size:9.5px;padding:1px 6px">Ship</span>
+                            {% endif %}
+                            · {{ r.model.upper() }} · {{ r.created_at[5:16] }}
+                        </div>
+                    </div>
+                    <div class="rc-pct">{{ r.confidence }}%</div>
+                </a>
+                {% endfor %}
+            {% else %}
+                <div class="rc-empty">
+                    <i class="fas fa-inbox"></i>
+                    <p>No predictions yet.</p>
+                    <a href="/scan" class="btn btn-blue btn-sm">
+                        <i class="fas fa-satellite-dish"></i> Run first scan
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+{# ── Tip ── #}
+<div class="tip">
+    <div class="tip-icn"><i class="fas fa-lightbulb"></i></div>
+    <p>
+        <strong>Pro tip.</strong> The custom CNN consistently outperforms VGG16 and ResNet50
+        on SAR tiles — the larger backbones overfit on the tile-sized 75×75 inputs. Use the
+        CNN as your default and reach for the heavier models only for ablation.
+    </p>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+    // ── Donut animation ──
+    var total = {{ total }};
+    var ice = {{ icebergs }};
+    var ship = {{ ships }};
+    var icePct = total > 0 ? (ice / total) : 0;
+    var shipPct = total > 0 ? (ship / total) : 0;
+
+    document.getElementById('icePct').textContent = (icePct * 100).toFixed(1) + '% of total';
+    document.getElementById('shipPct').textContent = (shipPct * 100).toFixed(1) + '% of total';
+
+    // Circle r=64 -> circumference 2πr ≈ 402.12
+    var C = 2 * Math.PI * 64;
+
+    setTimeout(function(){
+        // Ship arc starts at top, draws shipPct portion
+        var donutShip = document.getElementById('donutShip');
+        var donutIce  = document.getElementById('donutIce');
+
+        // Iceberg fills first portion (icePct), ship fills the remaining
+        if (total === 0) {
+            donutIce.style.strokeDashoffset = C;
+            donutShip.style.strokeDashoffset = C;
+        } else {
+            donutShip.style.strokeDashoffset = C * (1 - 1); // full
+            donutIce.style.strokeDashoffset = C * (1 - icePct);
+        }
+    }, 200);
+
+    // ── Model bars animation ──
+    setTimeout(function(){
+        document.querySelectorAll('.mdl-bar-fill').forEach(function(bar){
+            bar.style.width = '0%';
+            requestAnimationFrame(function(){
+                bar.style.transition = 'width 1s cubic-bezier(0.4,0,0.2,1)';
+                bar.style.width = bar.getAttribute('data-w') + '%';
+            });
+        });
+    }, 250);
+
+    // ── Activity chart ──
+    fetch('/api/stats').then(r => r.json()).then(function(data){
+        var ctx = document.getElementById('actChart').getContext('2d');
+
+        // Empty state -> placeholder line
+        var days = data.days.length ? data.days : (function(){
+            var d = []; var today = new Date();
+            for (var i = 13; i >= 0; i--) {
+                var dt = new Date(today); dt.setDate(today.getDate() - i);
+                d.push(dt.toISOString().slice(0,10));
+            }
+            return d;
+        })();
+        var iceData  = data.iceberg_per_day.length ? data.iceberg_per_day : days.map(function(){ return 0; });
+        var shipData = data.ship_per_day.length    ? data.ship_per_day    : days.map(function(){ return 0; });
+
+        var labels = days.map(function(d){
+            var p = d.split('-');
+            return p[1] + '/' + p[2];
+        });
+
+        var grdIce = ctx.createLinearGradient(0, 0, 0, 220);
+        grdIce.addColorStop(0, 'rgba(14,165,233,0.25)');
+        grdIce.addColorStop(1, 'rgba(14,165,233,0)');
+
+        var grdShip = ctx.createLinearGradient(0, 0, 0, 220);
+        grdShip.addColorStop(0, 'rgba(245,158,11,0.22)');
+        grdShip.addColorStop(1, 'rgba(245,158,11,0)');
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Iceberg',
+                        data: iceData,
+                        borderColor: '#0ea5e9',
+                        backgroundColor: grdIce,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#0ea5e9',
+                        pointHoverBorderColor: '#fff',
+                        pointHoverBorderWidth: 2,
+                    },
+                    {
+                        label: 'Ship',
+                        data: shipData,
+                        borderColor: '#f59e0b',
+                        backgroundColor: grdShip,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: '#f59e0b',
+                        pointHoverBorderColor: '#fff',
+                        pointHoverBorderWidth: 2,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0b1220',
+                        titleFont: { family: 'Inter', size: 11, weight: '600' },
+                        bodyFont:  { family: 'Inter', size: 12 },
+                        padding: 10,
+                        boxPadding: 5,
+                        cornerRadius: 8,
+                        displayColors: true,
+                        boxWidth: 8, boxHeight: 8,
+                        usePointStyle: true,
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            color: '#9ca3af',
+                            font: { family: 'Inter', size: 11 },
+                            maxRotation: 0,
+                            autoSkipPadding: 12,
+                        },
+                        border: { display: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#eef0f3', drawBorder: false },
+                        ticks: {
+                            color: '#9ca3af',
+                            font: { family: 'Inter', size: 11 },
+                            stepSize: 1,
+                            precision: 0
+                        },
+                        border: { display: false }
+                    }
+                }
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}
